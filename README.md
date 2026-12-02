@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo.png" width="160" alt="WNFlens logo"></p>
+<p align="center"><img width="106" height="106" alt="logo" src="https://github.com/user-attachments/assets/afdc1c5b-8d18-4490-9973-5ec6f5c47e43" /></p>
 
 # WNFlens v1
 
@@ -58,3 +58,8 @@ Offline, static decoder for Windows WNF state names. Nothing is executed and no 
 - Viala and Ionescu, The Windows Notification Facility, Black Hat USA 2018
 - Yarden Shafir, Trail of Bits, Introducing WNF Code Integrity, 2023
 - PwnedC0ffee, WNF Chronicles I
+
+
+
+
+

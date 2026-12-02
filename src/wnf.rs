@@ -51,6 +51,28 @@ pub fn lifetime_help(v: u8) -> &'static str {
     }
 }
 
+pub fn registry_paths(v: u8) -> Vec<&'static str> {
+    match v {
+        0 => vec![
+            "HKLM\\SYSTEM\\ControlSet001\\Control\\Notifications",
+            "HKLM\\SYSTEM\\ControlSet002\\Control\\Notifications",
+            "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Notifications",
+        ],
+        1 => vec!["HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Notifications"],
+        2 => vec!["HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\VolatileNotifications"],
+        _ => vec!["None (temporary, process memory only)"],
+    }
+}
+
+pub fn registry_path(v: u8) -> &'static str {
+    match v {
+        0 => "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Notifications",
+        1 => "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Notifications",
+        2 => "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\VolatileNotifications",
+        _ => "None (temporary, process memory only)",
+    }
+}
+
 pub fn scope_name(v: u8) -> &'static str {
     match v {
         0 => "System",
@@ -87,11 +109,31 @@ pub fn ascii_tag(d: &Decoded) -> Option<String> {
 pub fn parse_hex(s: &str) -> Option<u64> {
     let t = s.trim();
     let t = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")).unwrap_or(t);
-    let t: String = t.chars().filter(|c| *c != '_' && *c != ' ').collect();
+    let t: String = t.chars().filter(|c| *c != '_' && *c != ' ' && *c != '`').collect();
     if t.is_empty() || t.len() > 16 {
         return None;
     }
     u64::from_str_radix(&t, 16).ok()
+}
+
+pub fn parse_flexible(s: &str) -> Option<(u64, bool)> {
+    let toks: Vec<&str> = s.split_whitespace().collect();
+    if toks.len() == 8 && toks.iter().all(|t| t.len() == 2 && u8::from_str_radix(t, 16).is_ok()) {
+        let mut b = [0u8; 8];
+        for (i, t) in toks.iter().enumerate() {
+            b[i] = u8::from_str_radix(t, 16).ok()?;
+        }
+        return Some((u64::from_le_bytes(b), true));
+    }
+    let t = s.trim();
+    if let Some(d) = t.strip_prefix("dec:").or_else(|| t.strip_prefix("0d")).or_else(|| t.strip_prefix("0D")) {
+        let d: String = d.chars().filter(|c| *c != '_' && *c != ' ').collect();
+        if d.is_empty() || d.len() > 20 || !d.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        return d.parse::<u64>().ok().map(|v| (v, false));
+    }
+    parse_hex(s).map(|v| (v, false))
 }
 
 #[cfg(test)]
@@ -118,9 +160,32 @@ mod tests {
     }
 
     #[test]
+    fn flexible() {
+        assert_eq!(parse_flexible("75 18 BC A3 2E 07 C6 41"), Some((0x41C6072EA3BC1875, true)));
+        assert_eq!(parse_flexible("41C6072E`A3BC1875"), Some((0x41C6072EA3BC1875, false)));
+        assert_eq!(parse_flexible("0x41c6072ea3bc1875"), Some((0x41C6072EA3BC1875, false)));
+        assert_eq!(parse_flexible("41C6 072E A3BC 1875"), Some((0x41C6072EA3BC1875, false)));
+        assert_eq!(parse_flexible("zz"), None);
+    }
+
+    #[test]
+    fn decimal() {
+        assert_eq!(parse_flexible("dec:1551772850727946357"), Some((0x1589012fa3bc0875, false)));
+        assert_eq!(parse_flexible("0d1551772850727946357"), Some((0x1589012fa3bc0875, false)));
+        assert_eq!(parse_flexible("dec:"), None);
+        assert_eq!(parse_flexible("dec:12a"), None);
+        assert_eq!(parse_flexible("dec:99999999999999999999999"), None);
+    }
+
+    #[test]
     fn parse() {
         assert_eq!(parse_hex("0x1589012FA3BC0875"), Some(0x1589012fa3bc0875));
         assert_eq!(parse_hex("zz"), None);
         assert_eq!(parse_hex(""), None);
     }
+}
+
+pub fn is_wnf_path(p: &str) -> bool {
+    let l = p.to_lowercase();
+    l.contains("notifications") || l.contains("wnf")
 }

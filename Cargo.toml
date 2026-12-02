@@ -1,0 +1,12 @@
+[package]
+name = "wnflens"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = "0.31"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
